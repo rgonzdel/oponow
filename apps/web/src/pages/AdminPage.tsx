@@ -15,6 +15,7 @@ import {
   asignarOposicion,
   eliminarUsuario,
   enviarCorreoUsuario,
+  getNombreUsuario,
   getUsuario,
   listOposiciones,
   listUsuarios,
@@ -408,9 +409,7 @@ function FichaUsuario({ id, permisos, esYo, onCambio, onEliminado }: {
 const PLANTILLAS = {
   aviso: {
     asunto: "Sobre tu cuenta de Oponow",
-    mensaje: `Hola:
-
-Gracias por ser de los primeros en probar Oponow. Estamos ultimando los últimos detalles antes de ponernos en marcha y, mientras tanto, la plataforma no estará disponible.
+    mensaje: `Gracias por ser de los primeros en probar Oponow. Estamos ultimando los últimos detalles antes de ponernos en marcha y, mientras tanto, la plataforma no estará disponible.
 
 Por eso vamos a eliminar tu cuenta, junto con tu progreso, tests, flashcards y agenda. No tienes que hacer nada.
 
@@ -422,9 +421,7 @@ El equipo de Oponow`,
   },
   eliminacion: {
     asunto: "Hemos eliminado tu cuenta de Oponow",
-    mensaje: `Hola:
-
-Gracias por ser de los primeros en probar Oponow. Estamos ultimando los últimos detalles antes de ponernos en marcha y, mientras tanto, la plataforma no estará disponible.
+    mensaje: `Gracias por ser de los primeros en probar Oponow. Estamos ultimando los últimos detalles antes de ponernos en marcha y, mientras tanto, la plataforma no estará disponible.
 
 Por eso hemos eliminado tu cuenta, junto con tu progreso, tests, flashcards, agenda y suscripciones. No se te hará ningún cobro más.
 
@@ -435,6 +432,13 @@ Si tienes cualquier duda, responde a este correo.
 El equipo de Oponow`,
   },
 };
+
+/** Vista previa del saludo; el definitivo lo pone el servidor al enviar. */
+function saludoCorreo(nombre: string) {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Madrid" }).format(new Date()));
+  const hola = h < 6 || h >= 21 ? "Buenas noches" : h < 14 ? "Buenos días" : "Buenas tardes";
+  return nombre.trim() ? `${hola}, ${nombre.trim()}:` : `${hola}:`;
+}
 
 const CAMPO_TEXTO = "w-full rounded-md border border-ink-divider bg-ink px-3 py-2 text-sm text-ink-text outline-none focus:border-accent";
 const BOTON_PELIGRO =
@@ -447,21 +451,26 @@ function AvisarYEliminar({ usuario: u, onEliminado }: { usuario: UsuarioDetalle;
   const [texto, setTexto] = useState("");
   const [conCorreo, setConCorreo] = useState(true);
   const [confirmacion, setConfirmacion] = useState("");
+  // null = sin tocar: se usa el nombre de Stripe en cuanto llega.
+  const [nombreEscrito, setNombreEscrito] = useState<string | null>(null);
+  const deStripe = useQuery({ queryKey: ["admin", "usuario", u.id, "nombre"], queryFn: () => getNombreUsuario(u.id), enabled: modo !== null && !!u.email, staleTime: Infinity });
+  const nombrePila = nombreEscrito ?? deStripe.data?.nombre ?? "";
+  const correo = { asunto, mensaje: texto, nombre: nombrePila.trim() || undefined };
 
   const nombre = u.email ?? u.usuario ?? u.id;
   const dePago = (u.suscripciones ?? []).some((s) => s.activa && !s.asignadaPorEquipo);
   const escribe = modo === "aviso" || (conCorreo && !!u.email);
-  const correoListo = !escribe || (asunto.trim() !== "" && texto.trim() !== "");
+  const correoListo = !escribe || (!deStripe.isLoading && asunto.trim() !== "" && texto.trim() !== "");
 
-  const avisar = useMutation({ mutationFn: () => enviarCorreoUsuario(u.id, { asunto, mensaje: texto }) });
+  const avisar = useMutation({ mutationFn: () => enviarCorreoUsuario(u.id, correo) });
   const eliminar = useMutation({
-    mutationFn: () => eliminarUsuario(u.id, { confirmacion, correo: escribe ? { asunto, mensaje: texto } : undefined }),
-    onSuccess: ({ correo }) =>
+    mutationFn: () => eliminarUsuario(u.id, { confirmacion, correo: escribe ? correo : undefined }),
+    onSuccess: ({ correo: envio }) =>
       onEliminado(
-        correo === "fallido"
+        envio === "fallido"
           ? `La cuenta ${nombre} se ha eliminado, pero el correo no ha salido. Escríbele a mano desde info@oponow.com.`
-          : `La cuenta ${nombre} se ha eliminado${correo === "enviado" ? " y le hemos enviado el correo" : ""}.`,
-        correo === "fallido",
+          : `La cuenta ${nombre} se ha eliminado${envio === "enviado" ? " y le hemos enviado el correo" : ""}.`,
+        envio === "fallido",
       ),
   });
 
@@ -511,8 +520,10 @@ function AvisarYEliminar({ usuario: u, onEliminado }: { usuario: UsuarioDetalle;
           {escribe && (
             <>
               <input aria-label="Asunto" maxLength={150} value={asunto} onChange={(e) => { setAsunto(e.target.value); avisar.reset(); }} className={CAMPO_TEXTO} />
+              <input aria-label="Nombre" maxLength={60} value={nombrePila} placeholder={deStripe.isLoading ? "Buscando su nombre…" : "Nombre (no lo tenemos: escríbelo si lo sabes)"} onChange={(e) => { setNombreEscrito(e.target.value); avisar.reset(); }} className={CAMPO_TEXTO} />
+              <p className="text-sm text-neutral-300">{saludoCorreo(nombrePila)}</p>
               <textarea aria-label="Mensaje" rows={12} maxLength={5000} value={texto} onChange={(e) => { setTexto(e.target.value); avisar.reset(); }} className={`${CAMPO_TEXTO} leading-relaxed`} />
-              <p className="text-xs text-neutral-500">Sale desde info@oponow.com, con copia oculta a ese mismo buzón.</p>
+              <p className="text-xs text-neutral-500">El saludo se pone solo, según la hora de España al enviarlo. Sale desde info@oponow.com, con copia oculta a ese mismo buzón.</p>
             </>
           )}
           {modo === "eliminacion" && (

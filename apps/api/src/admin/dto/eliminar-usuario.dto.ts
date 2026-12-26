@@ -8,7 +8,13 @@ export class CorreoUsuarioDto {
   @MaxLength(150)
   asunto!: string;
 
-  /** Texto plano: cada salto de línea separa un párrafo. */
+  /** Nombre para el saludo ("Buenas noches, Ana:"). Sin él, solo el saludo. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  nombre?: string;
+
+  /** Sin saludo: lo pone el servidor. Texto plano: cada salto de línea separa un párrafo. */
   @IsString()
   @IsNotEmpty({ message: "Escribe el mensaje del correo" })
   @MaxLength(5000)

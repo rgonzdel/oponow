@@ -173,6 +173,20 @@ export class StripeBillingService {
     await this.sincronizar(stripeSubscriptionId);
   }
 
+  /** Nombre que el cliente dio al pagar (Oponow no lo guarda), o null. */
+  async nombreCliente(stripeSubscriptionId: string): Promise<string | null> {
+    if (!this.stripe) return null;
+    try {
+      const sub = await this.stripe.subscriptions.retrieve(stripeSubscriptionId, { expand: ["customer", "default_payment_method"] });
+      const cliente = typeof sub.customer === "object" && !sub.customer.deleted ? sub.customer.name : null;
+      const tarjeta = typeof sub.default_payment_method === "object" ? sub.default_payment_method?.billing_details.name : null;
+      return cliente?.trim() || tarjeta?.trim() || null;
+    } catch (e) {
+      this.logger.warn(`No se pudo leer el nombre de ${stripeSubscriptionId}: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
+  }
+
   /** Cancelación inmediata, sin más cobros (al eliminar la cuenta desde el
    * panel). Si en Stripe ya no existe o ya está cancelada, no hay nada que
    * hacer; cualquier otro fallo se propaga para no borrar la cuenta y dejar

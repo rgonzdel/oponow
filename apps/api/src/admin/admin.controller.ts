@@ -70,6 +70,12 @@ export class AdminController {
     return this.adminService.updatePlan(id, dto);
   }
 
+  @Get("usuarios/:id/nombre")
+  @RequierePermiso("eliminar_usuarios")
+  nombre(@Param("id", ParseUUIDPipe) id: string) {
+    return this.adminService.nombre(id);
+  }
+
   @Post("usuarios/:id/correo")
   @RequierePermiso("eliminar_usuarios")
   enviarCorreo(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CorreoUsuarioDto) {

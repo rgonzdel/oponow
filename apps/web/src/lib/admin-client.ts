@@ -143,7 +143,14 @@ export function updateRol(id: string, rol: Rol) {
 
 export interface CorreoUsuario {
   asunto: string;
+  /** Para el saludo, que añade el servidor al enviar. */
+  nombre?: string;
   mensaje: string;
+}
+
+/** Nombre de pila según sus datos de pago en Stripe, si los hay. */
+export function getNombreUsuario(id: string) {
+  return apiFetch<{ nombre: string | null }>(`/admin/usuarios/${id}/nombre`);
 }
 
 export function enviarCorreoUsuario(id: string, correo: CorreoUsuario) {

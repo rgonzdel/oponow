@@ -20,6 +20,20 @@ const DIA_MS = 86_400_000;
 // Copia oculta de los correos que el equipo envía desde el panel.
 const COPIA_OCULTA = "info@oponow.com";
 
+/** "ANA MARÍA LÓPEZ" → "Ana". */
+function nombreDePila(completo: string): string {
+  const primero = completo.trim().split(/\s+/)[0].toLocaleLowerCase("es");
+  return primero.replace(/(^|-)\p{L}/gu, (l) => l.toLocaleUpperCase("es"));
+}
+
+/** Saludo según la hora peninsular en el momento del envío (mismas franjas que el panel del usuario). */
+export function saludo(nombre?: string, ahora = new Date()): string {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Madrid" }).format(ahora));
+  const hola = h < 6 || h >= 21 ? "Buenas noches" : h < 14 ? "Buenos días" : "Buenas tardes";
+  const limpio = nombre?.replace(/\s+/g, " ").trim();
+  return limpio ? `${hola}, ${limpio}:` : `${hola}:`;
+}
+
 /**
  * Panel de administración. Qué filas ve cada rol lo deciden las políticas
  * RLS (usuarios_equipo_read, suscripciones_oposicion_equipo_read y las de
@@ -410,6 +424,20 @@ export class AdminService {
     return usuario;
   }
 
+  /** Nombre de pila para el saludo, según los datos de pago en Stripe. */
+  async nombre(id: string): Promise<{ nombre: string | null }> {
+    const subs = await getRequestDb()
+      .select({ externa: schema.suscripcionesOposicion.stripeSubscriptionId })
+      .from(schema.suscripcionesOposicion)
+      .where(eq(schema.suscripcionesOposicion.usuarioId, id));
+    for (const { externa } of subs) {
+      if (!externa?.startsWith("sub_")) continue;
+      const completo = await this.stripe.nombreCliente(externa);
+      if (completo) return { nombre: nombreDePila(completo) };
+    }
+    return { nombre: null };
+  }
+
   /** Correo a un usuario desde info@oponow.com, con copia oculta al buzón. */
   async enviarCorreo(actorId: string, id: string, dto: CorreoUsuarioDto) {
     const [u] = await getRequestDb()
@@ -481,7 +509,7 @@ export class AdminService {
           email,
           asunto,
           titulo: asunto,
-          parrafos: dto.mensaje.split(/\n+/).map((p) => p.trim()).filter(Boolean),
+          parrafos: [saludo(dto.nombre), ...dto.mensaje.split(/\n+/).map((p) => p.trim()).filter(Boolean)],
           motivo: "Has recibido este correo porque tienes o has tenido una cuenta en Oponow.",
         },
         COPIA_OCULTA,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthContext";
@@ -28,6 +28,9 @@ import {
   type UsuarioDetalle,
 } from "../lib/admin-client";
 
+// Aparte: solo lo descarga quien abre la pestaña.
+const Mail = lazy(() => import("../components/admin/Mail"));
+
 const PLAN_LABEL: Record<PlanTipo, string> = { free: "Gratis", lite: "Lite", vip: "VIP", prueba: "Prueba y testeo" };
 const ROL_LABEL: Record<Rol, string> = {
   admin: "Administrador",
@@ -54,10 +57,11 @@ const ROL_PLURAL: Record<Exclude<Rol, "opositor">, [string, string]> = {
   editor: ["editor", "editores"],
 };
 
-type Pestana = "resumen" | "usuarios" | "roles" | "contenido";
+type Pestana = "resumen" | "usuarios" | "mail" | "roles" | "contenido";
 const PESTANAS: { id: Pestana; texto: string; permiso: Permiso }[] = [
   { id: "resumen", texto: "Resumen", permiso: "ver_estadisticas" },
   { id: "usuarios", texto: "Usuarios", permiso: "ver_usuarios" },
+  { id: "mail", texto: "Mail", permiso: "correo" },
   { id: "roles", texto: "Roles", permiso: "panel" },
   { id: "contenido", texto: "Contenido", permiso: "ver_contenido" },
 ];
@@ -90,7 +94,7 @@ export function AdminPage() {
   return (
     <div>
       <SiteHeader />
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main className={`mx-auto px-6 py-10 ${actual === "mail" ? "max-w-7xl" : "max-w-5xl"}`}>
         <Link to="/dashboard" className="text-sm text-neutral-500 transition-colors hover:text-ink-text">
           ← Panel
         </Link>
@@ -119,6 +123,11 @@ export function AdminPage() {
           {actual === "resumen" && <SeccionResumen />}
           {actual === "usuarios" && (
             <SeccionUsuarios key={params.get("rol") ?? ""} permisos={user.permisos} miId={user.id} rolInicial={(params.get("rol") as Rol | null) ?? ""} />
+          )}
+          {actual === "mail" && (
+            <Suspense fallback={<p className="text-sm text-neutral-500">Cargando…</p>}>
+              <Mail />
+            </Suspense>
           )}
           {actual === "roles" && <SeccionRoles verMiembros={user.permisos.includes("ver_usuarios")} />}
           {actual === "contenido" && <SeccionContenido />}

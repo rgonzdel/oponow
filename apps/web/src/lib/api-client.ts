@@ -37,6 +37,8 @@ interface ApiFetchOptions extends RequestInit {
   /** Rutas de auth públicas (login/register/refresh): no adjuntan el bearer
    * ni disparan el flujo de refresh-y-reintento en un 401. */
   skipAuth?: boolean;
+  /** Otra base que no sea la API (p. ej. "" para las funciones de /api de la web). */
+  base?: string;
 }
 
 async function rawFetch(path: string, options: ApiFetchOptions): Promise<Response> {
@@ -47,8 +49,9 @@ async function rawFetch(path: string, options: ApiFetchOptions): Promise<Respons
   if (accessToken && !options.skipAuth) {
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
-  return fetch(`${API_URL}${path}`, {
-    ...options,
+  const { base = API_URL, skipAuth: _, ...init } = options;
+  return fetch(`${base}${path}`, {
+    ...init,
     headers,
     // Imprescindible: es lo que hace que la cookie httpOnly de refresh
     // viaje en cada petición (login/register/refresh/logout).

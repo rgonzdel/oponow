@@ -13,6 +13,7 @@ export type Permiso =
   | "asignar_oposiciones"
   | "crear_usuarios"
   | "eliminar_usuarios"
+  | "correo"
   | "ver_contenido"
   | "ver_contabilidad";
 

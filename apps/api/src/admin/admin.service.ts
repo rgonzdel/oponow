@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import * as argon2 from "argon2";
 import { and, count, countDistinct, eq, gte, ilike, inArray, ne, or, sql } from "drizzle-orm";
@@ -8,12 +8,17 @@ import { DEFINICION_ROLES, PERMISOS, ROLES, type Rol } from "../auth/roles";
 import type { ListUsuariosQueryDto } from "./dto/list-usuarios-query.dto";
 import type { UpdatePlanDto } from "./dto/update-plan.dto";
 import type { CrearCuentaPruebaDto } from "./dto/crear-cuenta-prueba.dto";
+import type { CorreoUsuarioDto, EliminarUsuarioDto } from "./dto/eliminar-usuario.dto";
 import { ARGON2_OPTIONS } from "../auth/auth.service";
+import { StripeBillingService } from "../billing/stripe-billing.service";
+import { CorreoService } from "../correo/correo.service";
 
 const DEFAULT_PAGE_SIZE = 20;
 // Orden en el panel: de más a menos permisos, y el opositor al final.
 const ORDEN_ROLES: Rol[] = ["admin", "contabilidad", "soporte", "lectura", "editor", "opositor"];
 const DIA_MS = 86_400_000;
+// Copia oculta de los correos que el equipo envía desde el panel.
+const COPIA_OCULTA = "info@oponow.com";
 
 /**
  * Panel de administración. Qué filas ve cada rol lo deciden las políticas
@@ -23,6 +28,11 @@ const DIA_MS = 86_400_000;
 @Injectable()
 export class AdminService {
   private readonly logger = new Logger(AdminService.name);
+
+  constructor(
+    private readonly stripe: StripeBillingService,
+    private readonly correo: CorreoService,
+  ) {}
 
   async resumen() {
     const db = getRequestDb();
@@ -398,6 +408,89 @@ export class AdminService {
       .returning({ id: schema.usuarios.id, email: schema.usuarios.email, plan: schema.usuarios.plan });
     if (!usuario) throw new NotFoundException("Usuario no encontrado");
     return usuario;
+  }
+
+  /** Correo a un usuario desde info@oponow.com, con copia oculta al buzón. */
+  async enviarCorreo(actorId: string, id: string, dto: CorreoUsuarioDto) {
+    const [u] = await getRequestDb()
+      .select({ email: schema.usuarios.email })
+      .from(schema.usuarios)
+      .where(eq(schema.usuarios.id, id))
+      .limit(1);
+    if (!u) throw new NotFoundException("Usuario no encontrado");
+    if (!u.email) throw new BadRequestException("Esta cuenta no tiene email");
+    if (!(await this.mandar(u.email, dto))) {
+      throw new BadGatewayException("No se ha podido enviar el correo. No se ha cambiado nada en la cuenta.");
+    }
+    this.logger.log(`Correo enviado desde el panel por ${actorId} a ${id}: ${dto.asunto}`);
+    return { enviado: true };
+  }
+
+  /**
+   * Elimina la cuenta y todos sus datos (cuelgan de usuarios con ON DELETE
+   * CASCADE). Orden: primero se cancela en Stripe, para que nadie siga
+   * pagando sin cuenta; si falla, no se borra nada. El correo sale al final,
+   * cuando lo que cuenta ya es cierto; si no se puede enviar, se avisa al
+   * administrador, porque la cuenta ya no existe para reintentarlo.
+   */
+  async eliminarUsuario(actorId: string, id: string, dto: EliminarUsuarioDto) {
+    if (actorId === id) throw new BadRequestException("No puedes eliminar tu propia cuenta desde aquí");
+    const db = getRequestDb();
+    const [u] = await db
+      .select({ email: schema.usuarios.email, usuario: schema.usuarios.usuario, rol: schema.usuarios.rol })
+      .from(schema.usuarios)
+      .where(eq(schema.usuarios.id, id))
+      .limit(1);
+    if (!u) throw new NotFoundException("Usuario no encontrado");
+    if (u.rol === "admin") throw new ConflictException("Es administrador: quítale antes ese rol");
+    const esperado = u.email ?? u.usuario ?? id;
+    if (dto.confirmacion.trim().toLowerCase() !== esperado.toLowerCase()) {
+      throw new BadRequestException("La confirmación no coincide con el email o usuario de la cuenta");
+    }
+    if (dto.correo && !u.email) throw new BadRequestException("Esta cuenta no tiene email: elimínala sin enviar correo");
+
+    const subs = await db
+      .select({ externa: schema.suscripcionesOposicion.stripeSubscriptionId })
+      .from(schema.suscripcionesOposicion)
+      .where(and(eq(schema.suscripcionesOposicion.usuarioId, id), eq(schema.suscripcionesOposicion.activa, true)));
+    for (const { externa } of subs) {
+      if (!externa?.startsWith("sub_")) continue;
+      try {
+        await this.stripe.cancelarYa(externa);
+      } catch (e) {
+        this.logger.error(`No se pudo cancelar ${externa} al eliminar ${id}: ${e instanceof Error ? e.message : String(e)}`);
+        throw new BadGatewayException("No se ha podido cancelar su suscripción en Stripe, así que no se ha eliminado la cuenta. Inténtalo de nuevo.");
+      }
+    }
+
+    const borradas = await db.delete(schema.usuarios).where(eq(schema.usuarios.id, id)).returning({ id: schema.usuarios.id });
+    // Sin la política RLS usuarios_admin_delete, el DELETE no da error: borra 0 filas.
+    if (!borradas.length) throw new ConflictException("La base de datos no ha permitido eliminar la cuenta");
+    this.logger.log(`Cuenta eliminada desde el panel por ${actorId}: ${id}`);
+
+    const correo = dto.correo && u.email ? ((await this.mandar(u.email, dto.correo)) ? "enviado" : "fallido") : "no-solicitado";
+    return { eliminada: true, correo };
+  }
+
+  private async mandar(email: string, dto: CorreoUsuarioDto): Promise<boolean> {
+    if (!this.correo.configurado) return false;
+    const asunto = dto.asunto.replace(/\s+/g, " ").trim();
+    try {
+      await this.correo.enviarAviso(
+        {
+          email,
+          asunto,
+          titulo: asunto,
+          parrafos: dto.mensaje.split(/\n+/).map((p) => p.trim()).filter(Boolean),
+          motivo: "Has recibido este correo porque tienes o has tenido una cuenta en Oponow.",
+        },
+        COPIA_OCULTA,
+      );
+      return true;
+    } catch (e) {
+      this.logger.error(`No se pudo enviar el correo del panel: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
+    }
   }
 
   /**

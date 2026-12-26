@@ -12,6 +12,7 @@ export type Permiso =
   | "asignar_roles"
   | "asignar_oposiciones"
   | "crear_usuarios"
+  | "eliminar_usuarios"
   | "ver_contenido"
   | "ver_contabilidad";
 
@@ -137,6 +138,25 @@ export function updateRol(id: string, rol: Rol) {
   return apiFetch<{ id: string; email: string | null; rol: Rol }>(`/admin/usuarios/${id}/rol`, {
     method: "PATCH",
     body: JSON.stringify({ rol }),
+  });
+}
+
+export interface CorreoUsuario {
+  asunto: string;
+  mensaje: string;
+}
+
+export function enviarCorreoUsuario(id: string, correo: CorreoUsuario) {
+  return apiFetch<{ enviado: true }>(`/admin/usuarios/${id}/correo`, {
+    method: "POST",
+    body: JSON.stringify(correo),
+  });
+}
+
+export function eliminarUsuario(id: string, datos: { confirmacion: string; correo?: CorreoUsuario }) {
+  return apiFetch<{ eliminada: true; correo: "enviado" | "fallido" | "no-solicitado" }>(`/admin/usuarios/${id}`, {
+    method: "DELETE",
+    body: JSON.stringify(datos),
   });
 }
 

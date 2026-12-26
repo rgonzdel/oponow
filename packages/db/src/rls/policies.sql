@@ -185,6 +185,12 @@ DROP POLICY IF EXISTS usuarios_admin_insert ON usuarios;
 CREATE POLICY usuarios_admin_insert ON usuarios
   FOR INSERT WITH CHECK (current_setting('app.current_role', true) = 'admin');
 
+-- Eliminar cuentas desde el panel (solo administración; la API además exige
+-- el permiso eliminar_usuarios y nunca deja borrar a otro administrador).
+DROP POLICY IF EXISTS usuarios_admin_delete ON usuarios;
+CREATE POLICY usuarios_admin_delete ON usuarios
+  FOR DELETE USING (current_setting('app.current_role', true) = 'admin' AND rol <> 'admin');
+
 DROP POLICY IF EXISTS usuarios_equipo_read ON usuarios;
 CREATE POLICY usuarios_equipo_read ON usuarios
   FOR SELECT USING (current_setting('app.current_role', true) IN ('admin', 'soporte', 'lectura'));

@@ -13,6 +13,8 @@ import {
   getResumen,
   getRoles,
   asignarOposicion,
+  eliminarUsuario,
+  enviarCorreoUsuario,
   getUsuario,
   listOposiciones,
   listUsuarios,
@@ -22,6 +24,7 @@ import {
   type Permiso,
   type PlanTipo,
   type Rol,
+  type UsuarioDetalle,
 } from "../lib/admin-client";
 
 const PLAN_LABEL: Record<PlanTipo, string> = { free: "Gratis", lite: "Lite", vip: "VIP", prueba: "Prueba y testeo" };
@@ -164,6 +167,7 @@ function SeccionUsuarios({ permisos, miId, rolInicial }: { permisos: Permiso[]; 
   const [page, setPage] = useState(1);
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
+  const [eliminada, setEliminada] = useState<{ texto: string; aviso: boolean } | null>(null);
 
   const usuarios = useQuery({
     queryKey: ["admin", "usuarios", q, filtroRol, page],
@@ -222,7 +226,7 @@ function SeccionUsuarios({ permisos, miId, rolInicial }: { permisos: Permiso[]; 
               {(usuarios.data?.usuarios ?? []).map((u) => (
                 <tr
                   key={u.id}
-                  onClick={() => setSeleccionado(u.id)}
+                  onClick={() => { setSeleccionado(u.id); setEliminada(null); }}
                   className={`cursor-pointer border-t border-ink-divider transition-colors hover:bg-ink-surface ${seleccionado === u.id ? "bg-ink-surface" : ""}`}
                 >
                   <td className="max-w-[220px] truncate px-4 py-2.5 text-ink-text">{u.email ?? u.usuario ?? "(sin email)"}</td>
@@ -264,7 +268,15 @@ function SeccionUsuarios({ permisos, miId, rolInicial }: { permisos: Permiso[]; 
             permisos={permisos}
             esYo={seleccionado === miId}
             onCambio={() => queryClient.invalidateQueries({ queryKey: ["admin"] })}
+            onEliminado={(texto, aviso) => {
+              setSeleccionado(null);
+              setEliminada({ texto, aviso });
+              queryClient.removeQueries({ queryKey: ["admin", "usuario", seleccionado] });
+              queryClient.invalidateQueries({ queryKey: ["admin"] });
+            }}
           />
+        ) : eliminada ? (
+          <Tarjeta><p role="status" className={`break-words text-sm ${eliminada.aviso ? "text-amber-300" : "text-green-400"}`}>{eliminada.texto}</p></Tarjeta>
         ) : (
           <Tarjeta><p className="text-sm text-neutral-500">Elige un usuario para ver su ficha.</p></Tarjeta>
         )}
@@ -273,7 +285,13 @@ function SeccionUsuarios({ permisos, miId, rolInicial }: { permisos: Permiso[]; 
   );
 }
 
-function FichaUsuario({ id, permisos, esYo, onCambio }: { id: string; permisos: Permiso[]; esYo: boolean; onCambio: () => void }) {
+function FichaUsuario({ id, permisos, esYo, onCambio, onEliminado }: {
+  id: string;
+  permisos: Permiso[];
+  esYo: boolean;
+  onCambio: () => void;
+  onEliminado: (texto: string, aviso: boolean) => void;
+}) {
   const detalle = useQuery({ queryKey: ["admin", "usuario", id], queryFn: () => getUsuario(id) });
   const [plan, setPlan] = useState<PlanTipo>("free");
   const [rol, setRol] = useState<Rol>("opositor");
@@ -380,8 +398,145 @@ function FichaUsuario({ id, permisos, esYo, onCambio }: { id: string; permisos: 
             )}
           </Campo>
         )}
+
+        {permisos.includes("eliminar_usuarios") && !esYo && <AvisarYEliminar usuario={u} onEliminado={onEliminado} />}
       </div>
     </Tarjeta>
+  );
+}
+
+const PLANTILLAS = {
+  aviso: {
+    asunto: "Vamos a cerrar tu cuenta de Oponow",
+    mensaje: `Hola:
+
+Gracias por registrarte en Oponow. Todavía no hemos terminado de constituir la sociedad que prestará el servicio y, hasta entonces, no podemos seguir ofreciéndotelo. Sentimos el trastorno, sobre todo si ya contabas con Oponow para estudiar.
+
+Por eso vamos a eliminar tu cuenta y sus datos: progreso, tests, flashcards y agenda.
+
+Si tienes cualquier duda, responde a este correo.
+
+El equipo de Oponow`,
+  },
+  eliminacion: {
+    asunto: "Hemos eliminado tu cuenta de Oponow",
+    mensaje: `Hola:
+
+Hemos eliminado tu cuenta de Oponow y sus datos: progreso, tests, flashcards, agenda y suscripciones. No se te hará ningún cobro más.
+
+Todavía no hemos terminado de constituir la sociedad que prestará el servicio y, hasta entonces, no podemos seguir ofreciéndotelo. Sentimos el trastorno.
+
+Si tienes cualquier duda, responde a este correo.
+
+El equipo de Oponow`,
+  },
+};
+
+const CAMPO_TEXTO = "w-full rounded-md border border-ink-divider bg-ink px-3 py-2 text-sm text-ink-text outline-none focus:border-accent";
+const BOTON_PELIGRO =
+  "rounded-md border border-red-400/60 px-3 py-2 text-sm font-medium text-red-300 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-45";
+
+/** Escribir al usuario (aviso previo) o eliminar su cuenta, con correo opcional. */
+function AvisarYEliminar({ usuario: u, onEliminado }: { usuario: UsuarioDetalle; onEliminado: (texto: string, aviso: boolean) => void }) {
+  const [modo, setModo] = useState<"aviso" | "eliminacion" | null>(null);
+  const [asunto, setAsunto] = useState("");
+  const [texto, setTexto] = useState("");
+  const [conCorreo, setConCorreo] = useState(true);
+  const [confirmacion, setConfirmacion] = useState("");
+
+  const nombre = u.email ?? u.usuario ?? u.id;
+  const dePago = (u.suscripciones ?? []).some((s) => s.activa && !s.asignadaPorEquipo);
+  const escribe = modo === "aviso" || (conCorreo && !!u.email);
+  const correoListo = !escribe || (asunto.trim() !== "" && texto.trim() !== "");
+
+  const avisar = useMutation({ mutationFn: () => enviarCorreoUsuario(u.id, { asunto, mensaje: texto }) });
+  const eliminar = useMutation({
+    mutationFn: () => eliminarUsuario(u.id, { confirmacion, correo: escribe ? { asunto, mensaje: texto } : undefined }),
+    onSuccess: ({ correo }) =>
+      onEliminado(
+        correo === "fallido"
+          ? `La cuenta ${nombre} se ha eliminado, pero el correo no ha salido. Escríbele a mano desde info@oponow.com.`
+          : `La cuenta ${nombre} se ha eliminado${correo === "enviado" ? " y le hemos enviado el correo" : ""}.`,
+        correo === "fallido",
+      ),
+  });
+
+  const abrir = (m: "aviso" | "eliminacion") => {
+    setModo(m);
+    setAsunto(PLANTILLAS[m].asunto);
+    setTexto(PLANTILLAS[m].mensaje);
+    setConfirmacion("");
+    avisar.reset();
+    eliminar.reset();
+  };
+  const ocupado = avisar.isPending || eliminar.isPending;
+
+  return (
+    <div className="border-t border-ink-divider pt-4">
+      {u.rol === "admin" ? (
+        <p className="text-xs text-neutral-500">Para eliminar a un administrador, quítale antes ese rol.</p>
+      ) : !modo ? (
+        <div className="flex flex-wrap gap-2">
+          {u.email && <button type="button" onClick={() => abrir("aviso")} className={buttonClass("secondary")}>Enviar correo</button>}
+          <button type="button" onClick={() => abrir("eliminacion")} className={BOTON_PELIGRO}>Eliminar cuenta</button>
+        </div>
+      ) : (
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (modo === "aviso") avisar.mutate();
+            else eliminar.mutate();
+          }}
+        >
+          <p className="text-sm font-medium text-ink-text">{modo === "aviso" ? "Enviar correo" : "Eliminar cuenta"}</p>
+          {modo === "eliminacion" && (
+            <>
+              <p className="text-xs leading-relaxed text-neutral-400">
+                Se borran para siempre la cuenta y todos sus datos. No se puede deshacer.
+                {dePago && " Su suscripción se cancela en Stripe al momento, sin devolverle lo ya cobrado: si procede, haz el reembolso en Stripe."}
+              </p>
+              {u.email && (
+                <label className="flex items-center gap-2 text-sm text-ink-text">
+                  <input type="checkbox" checked={conCorreo} onChange={(e) => setConCorreo(e.target.checked)} className="accent-accent" />
+                  Enviarle un correo al eliminarla
+                </label>
+              )}
+            </>
+          )}
+          {escribe && (
+            <>
+              <input aria-label="Asunto" maxLength={150} value={asunto} onChange={(e) => { setAsunto(e.target.value); avisar.reset(); }} className={CAMPO_TEXTO} />
+              <textarea aria-label="Mensaje" rows={12} maxLength={5000} value={texto} onChange={(e) => { setTexto(e.target.value); avisar.reset(); }} className={`${CAMPO_TEXTO} leading-relaxed`} />
+              <p className="text-xs text-neutral-500">Sale desde info@oponow.com, con copia oculta a ese mismo buzón.</p>
+            </>
+          )}
+          {modo === "eliminacion" && (
+            <label className="block text-xs text-neutral-400">
+              Escribe <b className="break-all text-ink-text">{nombre}</b> para confirmar
+              <input autoComplete="off" value={confirmacion} onChange={(e) => { setConfirmacion(e.target.value); eliminar.reset(); }} className={`mt-1.5 ${CAMPO_TEXTO}`} />
+            </label>
+          )}
+          {avisar.isSuccess && <p role="status" className="text-xs text-green-400">Correo enviado a {u.email}.</p>}
+          {avisar.isError && <p role="alert" className="text-xs text-red-400">{mensaje(avisar.error, "No se ha podido enviar el correo")}</p>}
+          {eliminar.isError && <p role="alert" className="text-xs text-red-400">{mensaje(eliminar.error, "No se ha podido eliminar la cuenta")}</p>}
+          <div className="flex flex-wrap gap-2">
+            {modo === "aviso" ? (
+              <button type="submit" disabled={!correoListo || ocupado || avisar.isSuccess} className={buttonClass("primary")}>
+                {avisar.isPending ? "Enviando…" : "Enviar"}
+              </button>
+            ) : (
+              <button type="submit" disabled={!correoListo || ocupado || confirmacion.trim().toLowerCase() !== nombre.toLowerCase()} className={BOTON_PELIGRO}>
+                {eliminar.isPending ? "Eliminando…" : "Eliminar para siempre"}
+              </button>
+            )}
+            <button type="button" disabled={ocupado} onClick={() => setModo(null)} className={buttonClass("ghost")}>
+              {avisar.isSuccess ? "Cerrar" : "Cancelar"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 

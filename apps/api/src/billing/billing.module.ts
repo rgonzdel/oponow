@@ -15,5 +15,7 @@ import { StripeWebhookController } from "./stripe-webhook.controller";
     // useClass por StripePaymentGateway (mismo contrato, ver payment-gateway.ts).
     { provide: PAYMENT_GATEWAY, useClass: MockPaymentGateway },
   ],
+  // El panel de administración cancela en Stripe al eliminar una cuenta.
+  exports: [StripeBillingService],
 })
 export class BillingModule {}

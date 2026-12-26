@@ -22,6 +22,8 @@ import { htmlAviso, textoAviso, type DatosAviso } from "./plantilla-aviso";
 
 interface Mensaje {
   to: string;
+  /** Copia oculta. */
+  bcc?: string;
   subject: string;
   text: string;
   html: string;
@@ -110,9 +112,9 @@ export class CorreoService {
   }
 
   /** Avisos de la cuenta (contraseña o email cambiados, cuenta eliminada…). */
-  async enviarAviso(datos: DatosAviso): Promise<void> {
+  async enviarAviso(datos: DatosAviso, copiaOculta?: string): Promise<void> {
     await this.enviar(
-      { to: datos.email, subject: datos.asunto, text: textoAviso(datos), html: htmlAviso(datos) },
+      { to: datos.email, bcc: copiaOculta, subject: datos.asunto, text: textoAviso(datos), html: htmlAviso(datos) },
       `${datos.asunto} → ${datos.email}${datos.boton ? `: ${datos.boton.enlace}` : ""}`,
     );
   }

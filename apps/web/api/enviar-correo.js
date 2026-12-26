@@ -2,7 +2,8 @@
 // gratuito bloquea el SMTP saliente; Vercel no, así que la API llama aquí por
 // HTTPS y esta función envía el correo con el buzón propio de Hostinger
 // (info@oponow.com). Solo acepta peticiones con la clave compartida
-// CORREO_RELAY_SECRET y siempre envía desde MAIL_FROM a un único destinatario.
+// CORREO_RELAY_SECRET y siempre envía desde MAIL_FROM a un único destinatario,
+// con una copia oculta opcional.
 import { timingSafeEqual } from "node:crypto";
 import { createTransport } from "nodemailer";
 
@@ -31,9 +32,13 @@ export default async function handler(req, res) {
   if (!cuerpo || JSON.stringify(cuerpo).length > TAM_MAXIMO) {
     return res.status(413).json({ error: "Demasiado grande" });
   }
-  const { to, subject, text, html, replyTo, attachments = [] } = cuerpo;
+  const { to, bcc, subject, text, html, replyTo, attachments = [] } = cuerpo;
   if (typeof to !== "string" || !EMAIL.test(to) || typeof subject !== "string" || typeof html !== "string") {
     return res.status(400).json({ error: "Datos del correo no válidos" });
+  }
+
+  if (bcc !== undefined && (typeof bcc !== "string" || !EMAIL.test(bcc))) {
+    return res.status(400).json({ error: "Copia oculta no válida" });
   }
 
   const { SMTP_HOST, SMTP_USER, SMTP_PASS } = process.env;
@@ -53,6 +58,7 @@ export default async function handler(req, res) {
     await transporte.sendMail({
       from: process.env.MAIL_FROM ?? `Oponow <${SMTP_USER}>`,
       to,
+      bcc,
       replyTo: typeof replyTo === "string" ? replyTo : undefined,
       subject,
       text: typeof text === "string" ? text : undefined,

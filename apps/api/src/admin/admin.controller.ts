@@ -5,6 +5,7 @@ import { ListUsuariosQueryDto } from "./dto/list-usuarios-query.dto";
 import { UpdatePlanDto } from "./dto/update-plan.dto";
 import { UpdateRolDto } from "./dto/update-rol.dto";
 import { CrearCuentaPruebaDto, UpdateAccesoDto } from "./dto/crear-cuenta-prueba.dto";
+import { CorreoUsuarioDto, EliminarUsuarioDto } from "./dto/eliminar-usuario.dto";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { PermisoGuard, RequierePermiso } from "../auth/guards/permiso.guard";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
@@ -67,6 +68,18 @@ export class AdminController {
   @RequierePermiso("cambiar_plan")
   updatePlan(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdatePlanDto) {
     return this.adminService.updatePlan(id, dto);
+  }
+
+  @Post("usuarios/:id/correo")
+  @RequierePermiso("eliminar_usuarios")
+  enviarCorreo(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CorreoUsuarioDto) {
+    return this.adminService.enviarCorreo(user.id, id, dto);
+  }
+
+  @Delete("usuarios/:id")
+  @RequierePermiso("eliminar_usuarios")
+  eliminarUsuario(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: EliminarUsuarioDto) {
+    return this.adminService.eliminarUsuario(user.id, id, dto);
   }
 
   @Get("oposiciones")

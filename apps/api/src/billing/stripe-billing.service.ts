@@ -173,6 +173,22 @@ export class StripeBillingService {
     await this.sincronizar(stripeSubscriptionId);
   }
 
+  /** Cancelación inmediata, sin más cobros (al eliminar la cuenta desde el
+   * panel). Si en Stripe ya no existe o ya está cancelada, no hay nada que
+   * hacer; cualquier otro fallo se propaga para no borrar la cuenta y dejar
+   * viva la suscripción. */
+  async cancelarYa(stripeSubscriptionId: string): Promise<void> {
+    const stripe = this.cliente();
+    try {
+      const sub = await stripe.subscriptions.retrieve(stripeSubscriptionId);
+      if (sub.status === "canceled" || sub.status === "incomplete_expired") return;
+      await stripe.subscriptions.cancel(stripeSubscriptionId);
+    } catch (e) {
+      if (e instanceof Stripe.errors.StripeInvalidRequestError && e.code === "resource_missing") return;
+      throw e;
+    }
+  }
+
   async procesarWebhook(cuerpo: Buffer | undefined, firma: string | undefined): Promise<void> {
     const stripe = this.cliente();
     if (!this.secretoWebhook) throw new ServiceUnavailableException("Webhook de Stripe sin configurar");
@@ -274,6 +290,13 @@ export class StripeBillingService {
     // Sin sesión de usuario (webhook): se fija su identidad para RLS.
     const db = getRequestDb();
     await db.execute(dsql`SELECT set_config('app.current_user_id', ${usuarioId}, false)`);
+    // Cuenta ya eliminada (p. ej. el aviso de cancelación que llega después
+    // de borrarla): sin esto el alta fallaría y Stripe reintentaría durante días.
+    const [cuenta] = await db.select({ id: schema.usuarios.id }).from(schema.usuarios).where(eq(schema.usuarios.id, usuarioId)).limit(1);
+    if (!cuenta) {
+      this.logger.log(`Suscripción ${sub.id} de una cuenta eliminada: se ignora`);
+      return;
+    }
     await db
       .insert(schema.suscripcionesOposicion)
       .values({ usuarioId, oposicionId, fechaInicio: new Date(sub.start_date * 1000), ...datos })

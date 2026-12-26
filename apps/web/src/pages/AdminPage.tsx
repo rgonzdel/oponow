@@ -103,7 +103,7 @@ export function AdminPage() {
           <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${ROL_CHIP[user.rol]}`}>Tu rol: {ROL_LABEL[user.rol]}</span>
         </div>
 
-        <nav className="mt-6 flex gap-1 overflow-x-auto border-b border-ink-divider" aria-label="Secciones del panel">
+        <nav className="mt-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-ink-divider" aria-label="Secciones del panel">
           {visibles.map((p) => (
             <button
               key={p.id}

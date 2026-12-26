@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
+import { PestanaNavegador } from "./components/PestanaNavegador";
 import { RequireAuth } from "./components/RequireAuth";
 import { RedirectIfAuthenticated } from "./components/RedirectIfAuthenticated";
 import { LandingPage } from "./pages/LandingPage";
@@ -31,6 +32,7 @@ import { RestablecerContrasenaPage } from "./pages/RestablecerContrasenaPage";
 export function App() {
   return (
     <BrowserRouter>
+      <PestanaNavegador />
       <AuthProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />

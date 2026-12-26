@@ -17,10 +17,10 @@ export interface LegalPagina {
   secciones: LegalSeccion[];
 }
 
-// Datos del titular (persona física), exigidos por el art. 10 LSSI-CE y el
-// art. 13 RGPD. Se reutilizan en privacidad, términos y aviso legal.
-const TITULAR =
-  "Rafael González de la Torre, con NIF 54900651L y domicilio en Calle Toledo, 5, 45222 Borox (Toledo)";
+// Los datos del titular se han retirado mientras la web está cerrada.
+// PENDIENTE antes de abrir al público: el art. 10 LSSI-CE y el art. 13 RGPD
+// exigen identificar aquí al titular (nombre o razón social, NIF y domicilio).
+const TITULAR = "en construcción";
 const CONTACTO = "info@oponow.com";
 const ACTUALIZADO = "15 de octubre de 2026";
 const POLITICA_API_GOOGLE =
@@ -37,7 +37,7 @@ export const LEGAL_PAGINAS: Record<string, LegalPagina> = {
       {
         titulo: "1. Responsable del tratamiento",
         bloques: [
-          `El responsable del tratamiento de los datos personales que se recogen a través de oponow.com y de la aplicación de Oponow es ${TITULAR}.`,
+          `Responsable del tratamiento de los datos personales que se recogen a través de oponow.com y de la aplicación de Oponow: ${TITULAR}.`,
           `Para cualquier cuestión sobre privacidad o para ejercer tus derechos puedes escribir a ${CONTACTO}.`,
           "Oponow es una plataforma de preparación de oposiciones: temario digital, tests de práctica basados en exámenes oficiales y una agenda de estudio. Esta política explica qué datos personales tratamos para prestar ese servicio.",
         ],
@@ -201,7 +201,7 @@ export const LEGAL_PAGINAS: Record<string, LegalPagina> = {
       {
         titulo: "1. Titular y objeto del servicio",
         bloques: [
-          `Oponow (oponow.com) es un servicio de ${TITULAR}. Contacto: ${CONTACTO}.`,
+          `Titular del servicio Oponow (oponow.com): ${TITULAR}. Contacto: ${CONTACTO}.`,
           "Oponow es una plataforma online para preparar oposiciones practicando con tests: bancos de preguntas tipo test por tema, preguntas de exámenes de convocatorias oficiales, simulacros, flashcards, seguimiento de fallos y progreso, temario digital de apoyo y una agenda de estudio.",
           "Existe un nivel de acceso gratuito limitado y planes de pago con acceso completo a los contenidos de la oposición elegida. Las funciones concretas de cada plan se describen en la página de cada oposición y en la de contratación.",
           "Estos términos regulan el uso de Oponow y, cuando contratas un plan de pago, el contrato entre tú y el titular. Al registrarte o contratar declaras haberlos leído y aceptado. Puedes guardarlos o imprimirlos desde esta página en cualquier momento.",
@@ -260,7 +260,7 @@ export const LEGAL_PAGINAS: Record<string, LegalPagina> = {
           "Modelo de formulario de desistimiento (solo debe cumplimentar y enviar el presente formulario si desea desistir del contrato):",
           {
             lista: [
-              `A la atención de: ${TITULAR}. Correo electrónico: ${CONTACTO}.`,
+              `A la atención de: Oponow (datos del titular ${TITULAR}). Correo electrónico: ${CONTACTO}.`,
               "Por la presente le comunico/comunicamos (*) que desisto de mi/desistimos de nuestro (*) contrato de prestación del siguiente servicio (*): suscripción a Oponow — [oposición y plan].",
               "Pedido el/recibido el (*): [fecha de la contratación].",
               "Nombre del consumidor y usuario o de los consumidores y usuarios.",
@@ -362,7 +362,7 @@ export const LEGAL_PAGINAS: Record<string, LegalPagina> = {
       {
         titulo: "1. Datos identificativos",
         bloques: [
-          `En cumplimiento del artículo 10 de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se informa de que este sitio web (oponow.com) es titularidad de ${TITULAR}. Para cualquier consulta puede escribirse a ${CONTACTO}.`,
+          `En cumplimiento del artículo 10 de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se facilitan los datos del titular de este sitio web (oponow.com): ${TITULAR}. Para cualquier consulta puede escribirse a ${CONTACTO}.`,
         ],
       },
       {

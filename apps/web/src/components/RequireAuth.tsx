@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { LoadingScreen } from "./LoadingScreen";
+import { NieveNavidad } from "./NieveNavidad";
 
 export function RequireAuth({ children }: { children: React.ReactElement }) {
   const { status } = useAuth();
@@ -13,5 +14,10 @@ export function RequireAuth({ children }: { children: React.ReactElement }) {
     );
     return <Navigate to={`/login?next=${next}`} replace />;
   }
-  return children;
+  return (
+    <>
+      <NieveNavidad />
+      {children}
+    </>
+  );
 }

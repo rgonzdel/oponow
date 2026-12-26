@@ -123,13 +123,16 @@ export class CorreoService {
    * (desarrollo local), para poder seguir el flujo igualmente. */
   private async enviar(datos: Mensaje, sinSmtp: string): Promise<void> {
     const mensaje = { ...datos, replyTo: this.responderA };
+    // Solo las imágenes que usa este correo: una que el HTML no menciona sale
+    // como archivo adjunto en Gmail, Outlook, etc.
+    const imagenes = this.imagenes.filter(({ cid }) => datos.html.includes(`cid:${cid}`));
     if (this.reenvio) {
       const res = await fetch(this.reenvio.url, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.reenvio.clave}` },
         body: JSON.stringify({
           ...mensaje,
-          attachments: this.imagenes.map(({ archivo, cid, contenido }) => ({
+          attachments: imagenes.map(({ archivo, cid, contenido }) => ({
             filename: archivo,
             content: contenido.toString("base64"),
             contentType: "image/gif",
@@ -150,7 +153,7 @@ export class CorreoService {
       ...mensaje,
       // Imágenes en línea (cid): se muestran aunque el cliente bloquee
       // imágenes externas y no aparecen como adjuntos.
-      attachments: this.imagenes.map(({ archivo, cid, contenido }) => ({
+      attachments: imagenes.map(({ archivo, cid, contenido }) => ({
         filename: archivo,
         content: contenido,
         contentType: "image/gif",

@@ -407,12 +407,14 @@ function FichaUsuario({ id, permisos, esYo, onCambio, onEliminado }: {
 
 const PLANTILLAS = {
   aviso: {
-    asunto: "Vamos a cerrar tu cuenta de Oponow",
+    asunto: "Sobre tu cuenta de Oponow",
     mensaje: `Hola:
 
-Gracias por registrarte en Oponow. Todavía no hemos terminado de constituir la sociedad que prestará el servicio y, hasta entonces, no podemos seguir ofreciéndotelo. Sentimos el trastorno, sobre todo si ya contabas con Oponow para estudiar.
+Gracias por ser de los primeros en probar Oponow. Estamos ultimando los últimos detalles antes de ponernos en marcha y, mientras tanto, la plataforma no estará disponible.
 
-Por eso vamos a eliminar tu cuenta y sus datos: progreso, tests, flashcards y agenda.
+Por eso vamos a eliminar tu cuenta, junto con tu progreso, tests, flashcards y agenda. No tienes que hacer nada.
+
+Cuando abramos podrás registrarte de nuevo, y nos encantará volver a verte. Sentimos las molestias.
 
 Si tienes cualquier duda, responde a este correo.
 
@@ -422,9 +424,11 @@ El equipo de Oponow`,
     asunto: "Hemos eliminado tu cuenta de Oponow",
     mensaje: `Hola:
 
-Hemos eliminado tu cuenta de Oponow y sus datos: progreso, tests, flashcards, agenda y suscripciones. No se te hará ningún cobro más.
+Gracias por ser de los primeros en probar Oponow. Estamos ultimando los últimos detalles antes de ponernos en marcha y, mientras tanto, la plataforma no estará disponible.
 
-Todavía no hemos terminado de constituir la sociedad que prestará el servicio y, hasta entonces, no podemos seguir ofreciéndotelo. Sentimos el trastorno.
+Por eso hemos eliminado tu cuenta, junto con tu progreso, tests, flashcards, agenda y suscripciones. No se te hará ningún cobro más.
+
+Cuando abramos podrás registrarte de nuevo, y nos encantará volver a verte. Sentimos las molestias.
 
 Si tienes cualquier duda, responde a este correo.
 

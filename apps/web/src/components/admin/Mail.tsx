@@ -62,6 +62,15 @@ function citar(m: MensajeCompleto, reenvio: boolean): string {
   return `<div>El ${fechaLarga(m.fecha)}, ${escapar(quien(m.de[0]))} escribió:</div><blockquote style="margin:0 0 0 8px;padding-left:12px;border-left:2px solid #ccc">${cuerpo}</blockquote>`;
 }
 
+/** Un borrador de respuesta lleva dentro el mensaje citado, marcado por el servidor. */
+function separarCita(html: string): { html: string; cita?: string } {
+  const d = new DOMParser().parseFromString(html, "text/html");
+  const cita = d.querySelector('div[title="oponow-cita"]');
+  if (!cita) return { html };
+  cita.remove();
+  return { html: d.body.innerHTML, cita: cita.innerHTML };
+}
+
 export default function Mail() {
   const qc = useQueryClient();
   const [ruta, setRuta] = useState("INBOX");
@@ -258,7 +267,7 @@ export default function Mail() {
         cc: lista(m.cc),
         cco: lista(m.cco),
         asunto: m.asunto,
-        html: m.html ?? escapar(m.texto).replace(/\n/g, "<br>"),
+        ...separarCita(m.html ?? escapar(m.texto).replace(/\n/g, "<br>")),
         adjuntos: m.adjuntos,
         origenAdjuntos: ref,
         borrador: ref,

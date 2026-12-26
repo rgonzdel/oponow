@@ -11,6 +11,8 @@ import { simpleParser } from "mailparser";
 import { createTransport } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer/index.js";
 import addressparser from "nodemailer/lib/addressparser/index.js";
+import { CABECERA_GIF } from "./_cabecera.js";
+import { CID_CABECERA, htmlOponow, textoOponow } from "./_plantilla.js";
 
 const EMAIL = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 const POR_PAGINA = 30;
@@ -185,6 +187,15 @@ function direcciones(v, campo, borrador) {
   return lista;
 }
 
+const cadena = (v) => (typeof v === "string" ? v : "");
+
+/** Cuerpo con el formato de Oponow. Las respuestas y reenvíos no llevan titular. */
+function conFormato(d) {
+  const asunto = cadena(d.asunto).replace(/\s+/g, " ").trim().slice(0, 500);
+  const titulo = d.cita || d.respuestaA ? "" : asunto;
+  return { html: htmlOponow({ asunto, titulo, cuerpo: cadena(d.html), cita: cadena(d.cita) }), text: textoOponow(cadena(d.texto), cadena(d.textoCita)) };
+}
+
 /** Monta el mensaje; los adjuntos salen de los subidos ahora y de otro mensaje del buzón. */
 async function componer(c, d, borrador = false) {
   const para = direcciones(d.para, "para", borrador);
@@ -216,9 +227,14 @@ async function componer(c, d, borrador = false) {
     cc,
     bcc,
     subject: typeof d.asunto === "string" ? d.asunto.replace(/\s+/g, " ").slice(0, 500) : "",
-    text: typeof d.texto === "string" ? d.texto : "",
-    html: typeof d.html === "string" ? d.html : undefined,
-    attachments: adjuntos,
+    // El borrador se guarda sin formato, para poder seguir editándolo; la
+    // cita va marcada para volver a separarla al abrirlo (ver Mail.tsx).
+    ...(borrador
+      ? { text: [cadena(d.texto), cadena(d.textoCita)].filter(Boolean).join("\n\n"), html: cadena(d.html) + (d.cita ? `<div title="oponow-cita">${cadena(d.cita)}</div>` : "") }
+      : conFormato(d)),
+    attachments: borrador
+      ? adjuntos
+      : [{ filename: "cabecera-oponow.gif", content: Buffer.from(CABECERA_GIF, "base64"), contentType: "image/gif", cid: CID_CABECERA, contentDisposition: "inline" }, ...adjuntos],
     messageId: `<${randomUUID()}@${SMTP_USER.split("@")[1]}>`,
     date: new Date(),
     ...cabeceras,
@@ -372,6 +388,11 @@ const acciones = {
     if (c.mailbox?.path === carpeta) await c.mailboxClose();
     await c.mailboxDelete(carpeta);
     return { ok: true };
+  },
+
+  /** Cómo quedará el correo, con la cabecera incrustada. */
+  async previsualizar(_c, d) {
+    return { html: conFormato(d).html.replace(`cid:${CID_CABECERA}`, `data:image/gif;base64,${CABECERA_GIF}`) };
   },
 
   async guardarBorrador(c, d) {

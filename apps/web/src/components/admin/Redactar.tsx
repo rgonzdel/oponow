@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import DOMPurify from "dompurify";
 import { buttonClass } from "../button";
 import { ApiError } from "../../lib/api-client";
-import { borrarDefinitivo, guardarBorrador, type AdjuntoFicha, type Persona, type Redaccion, type Referencia } from "../../lib/mail-client";
+import { borrarDefinitivo, guardarBorrador, previsualizar, type AdjuntoFicha, type Persona, type Redaccion, type Referencia } from "../../lib/mail-client";
 import { CuerpoCorreo } from "./CuerpoCorreo";
 
 export interface Inicio {
@@ -81,6 +81,7 @@ export function Redactar({ inicio, contactos, onCerrar, onEnviar, onBorradores }
   const [editandoFirma, setEditandoFirma] = useState(false);
   const [firma, setFirma] = useState(leerFirma);
   const [enlace, setEnlace] = useState<string | null>(null);
+  const [vista, setVista] = useState<string | null>(null);
   const editor = useRef<HTMLDivElement>(null);
   const seleccion = useRef<Range | null>(null);
   const borrador = useRef(inicio.borrador);
@@ -104,10 +105,11 @@ export function Redactar({ inicio, contactos, onCerrar, onEnviar, onBorradores }
       cc,
       cco,
       asunto,
-      html: `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${limpiar(editor.current?.innerHTML ?? "")}</div>${cita ? `<br>${cita}` : ""}`,
-      texto: [editor.current?.innerText ?? "", cita ? (new DOMParser().parseFromString(cita, "text/html").body.textContent ?? "") : ""]
-        .filter(Boolean)
-        .join("\n\n"),
+      // Aquí va solo el contenido: el formato de Oponow lo pone el servidor.
+      html: limpiar(editor.current?.innerHTML ?? ""),
+      texto: editor.current?.innerText ?? "",
+      cita: cita || undefined,
+      textoCita: cita ? (new DOMParser().parseFromString(cita, "text/html").body.textContent ?? "") : undefined,
       adjuntosDe: origen.current && lista.length ? { ...origen.current, indices: lista.map((a) => a.i) } : undefined,
       respuestaA: inicio.respuestaA,
       reenvio: inicio.reenvio,
@@ -210,6 +212,9 @@ export function Redactar({ inicio, contactos, onCerrar, onEnviar, onBorradores }
     onCerrar();
   };
 
+  const verVista = () =>
+    void conBloqueo(async () => setVista((await previsualizar(ultima.current())).html), "No se ha podido preparar la vista previa");
+
   const formato = (orden: string) => {
     editor.current?.focus();
     if (orden === "createLink") {
@@ -266,6 +271,17 @@ export function Redactar({ inicio, contactos, onCerrar, onEnviar, onBorradores }
         }
       }}
     >
+      {vista !== null && (
+        <div role="dialog" aria-modal aria-label="Vista previa" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setVista(null)}>
+          <div className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-ink-divider bg-ink-surface" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-4 py-3">
+              <p className="text-sm font-medium text-ink-text">Así lo recibirán</p>
+              <button type="button" autoFocus onClick={() => setVista(null)} className={buttonClass("ghost")}>Cerrar</button>
+            </div>
+            <div className="overflow-y-auto"><CuerpoCorreo html={vista} texto="" /></div>
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 bg-ink px-4 py-2.5 sm:rounded-t-lg">
         <p className="truncate text-sm font-medium text-ink-text">{inicio.titulo}</p>
         <div className="flex flex-none items-center gap-3">
@@ -398,6 +414,7 @@ export function Redactar({ inicio, contactos, onCerrar, onEnviar, onBorradores }
               }}
             />
           </label>
+          <button type="button" onClick={verVista} disabled={ocupado} className={buttonClass("secondary")}>Vista previa</button>
           <button type="button" onClick={() => setEditandoFirma((v) => !v)} className={buttonClass("ghost")}>Firma</button>
           <button type="button" onClick={descartar} disabled={ocupado} className="ml-auto text-sm text-neutral-400 hover:text-red-300">Descartar</button>
         </div>

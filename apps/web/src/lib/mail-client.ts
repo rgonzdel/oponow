@@ -39,6 +39,9 @@ export interface Redaccion {
   asunto: string;
   html: string;
   texto: string;
+  /** Mensaje anterior, al responder o reenviar. */
+  cita?: string;
+  textoCita?: string;
   adjuntos?: { nombre: string; tipo: string; datos: string }[];
   adjuntosDe?: Referencia & { indices: number[] };
   respuestaA?: Referencia;
@@ -59,6 +62,7 @@ export const borrarDefinitivo = (carpeta: string, uids: number[] | "todo") =>
   pedir("borrar", { carpeta, ...(uids === "todo" ? { todo: true } : { uids }) });
 export const crearCarpeta = (nombre: string) => pedir<{ ruta: string }>("crearCarpeta", { nombre });
 export const borrarCarpeta = (carpeta: string) => pedir("borrarCarpeta", { carpeta });
+export const previsualizar = (r: Redaccion) => pedir<{ html: string }>("previsualizar", r);
 export const guardarBorrador = (r: Redaccion & { borradorUid?: number }) =>
   pedir<Referencia & { adjuntos: AdjuntoFicha[] }>("guardarBorrador", r);
 export const enviarMensaje = (r: Redaccion & { borradorCarpeta?: string; borradorUid?: number }) =>
